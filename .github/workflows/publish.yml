@@ -3,6 +3,7 @@ name: Upload Python Package to PyPI when a Release is Created
 on:
   release:
     types: [created]
+  workflow_dispatch:
 
 jobs:
   make_sdist:
@@ -60,15 +61,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4 # Checks out the repository code [2]
       - name: Build wheels with cibuildwheel
-        uses: pypa/cibuildwheel@v2.16.2 # Uses the cibuildwheel GitHub Action [2]
+        uses: pypa/cibuildwheel@v4.3.5 # Uses the cibuildwheel GitHub Action [2]
         env:
           CIBUILDWHEEL: 1 # Ensures C extensions are built if optional [3, 4]
-          CIBW_SKIP: "pp* *_i686" # Skip PyPy builds due to potential C extension compatibility issues [7, 8]; numpy no longer ships i686 wheels
-          # numpy no longer ships manylinux2014 or musllinux_1_1 wheels, so building against it needs newer images
-          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
-          CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
-          CIBW_MUSLLINUX_X86_64_IMAGE: musllinux_1_2
-          CIBW_MUSLLINUX_AARCH64_IMAGE: musllinux_1_2
           # Example: CIBW_BEFORE_ALL_LINUX: curl -sSf https://sh.rustup.rs | sh -s -- -y # Install system-level build tools [3]
           # Example: CIBW_ENVIRONMENT_LINUX: "PATH=$HOME/.cargo/bin:$PATH" # Set environment variables [3]
       - name: Upload wheel artifacts
@@ -108,6 +103,7 @@ jobs:
   upload_all:
     name: Publish to PyPI
     needs: [make_sdist, build_wheels] # Ensures SDist and wheels are built before uploading [2]
+    if: github.event_name == 'release'
     environment: pypi # Links to a PyPI environment for OIDC authentication [2]
     permissions:
       id-token: write # Essential for OIDC authentication with PyPI [2]
