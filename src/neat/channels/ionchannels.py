@@ -1346,6 +1346,8 @@ class IonChannel(object):
             for svar, sv_ in zip(self.ordered_statevars, sv_suff):
                 p_open_ = p_open_.subs(svar, sp.symbols(sv_))
                 p_open_ = p_open_.subs(self.sp_v, sp.symbols("v_comp", real=True))
+            for ckey in self.conc:
+                p_open_ = p_open_.subs(ckey, sp.Symbol(f"c_{ckey}"))
 
             if is_ohmic:
                 df_str = "(e_%s - v_comp)" % cname
