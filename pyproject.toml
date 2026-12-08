@@ -102,5 +102,7 @@ Changelog = "https://github.com/nest/NEAT/blob/master/changelog/v1.1.md"
 skip = ["*-musllinux_*", "cp39-manylinux_aarch64", "cp3??t-*", "cp315-*"]
 test-requires = ["pytest"]
 # test_cnet exercises the compiled netsim extension and, through
-# `neatmodels install`, the packaged NEURON mechanisms.
+# `neatmodels install`, the packaged NEURON mechanisms. The latter is skipped
+# in the manylinux test images, whose Pythons lack the shared libpython that
+# nrnivmodl needs.
 test-command = "pytest {project}/tests/test_net.py {project}/tests/test_cnet.py"

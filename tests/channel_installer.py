@@ -33,7 +33,18 @@ except ImportError as e:
 import os
 import subprocess
 
+import pytest
+from find_libpython import find_libpython
+
 from neat import load_neuron_model, load_nest_model, NeuronMechanismLoadError
+
+# `nrnivmodl` needs a shared libpython to compile NEURON mechanisms, and finds it
+# through `NMODL_PYLIB` or `find_libpython()`. The statically linked Pythons in
+# the manylinux images that cibuildwheel tests wheels in have none.
+requires_nrnivmodl = pytest.mark.skipif(
+    "NMODL_PYLIB" not in os.environ and find_libpython() is None,
+    reason="no shared libpython, so nrnivmodl cannot compile NEURON mechanisms",
+)
 
 
 def load_or_install_neuron_test_channels():
