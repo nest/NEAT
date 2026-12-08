@@ -1,0 +1,81 @@
+# -*- coding: utf-8 -*-
+#
+# tests.yml
+#
+# This file is part of NEST.
+#
+# Copyright (C) 2004 The NEST Initiative
+#
+# NEST is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 2 of the License, or
+# (at your option) any later version.
+#
+# NEST is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with NEST.  If not, see <http://www.gnu.org/licenses/>.
+
+# Runs every configuration of ci/matrix.toml through ci/run.py, the same
+# script that runs them locally. Images are cached in the GitHub Actions cache,
+# so NEST is only compiled when its version or the image definition changes.
+
+name: NEAT tests
+
+on: [push, pull_request, workflow_dispatch]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  list_configs:
+    runs-on: ubuntu-latest
+    outputs:
+      configs: ${{ steps.list.outputs.configs }}
+    steps:
+      - name: Checkout NEAT code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: List configurations
+        id: list
+        run: echo "configs=$(python ci/run.py --list-json)" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: ${{ matrix.config.name }}
+    needs: list_configs
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.config.experimental }}
+    strategy:
+      matrix:
+        config: ${{ fromJSON(needs.list_configs.outputs.configs) }}
+      fail-fast: false
+
+    steps:
+      - name: Checkout NEAT code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # exposes the cache credentials that `docker buildx --cache-to type=gha` needs
+      - name: Expose GitHub Actions runtime
+        uses: crazy-max/ghaction-github-runtime@v3
+
+      - name: Run ${{ matrix.config.name }}
+        env:
+          NEAT_CI_BUILDX_CACHE: gha
+        run: python ci/run.py "${{ matrix.config.name }}"

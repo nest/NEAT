@@ -44,7 +44,7 @@ jobs:
       - name: Setup environment
         uses: actions/setup-python@v5
         with:
-          python-version: 3.9
+          python-version: 3.12
 
       # Checkout the repository contents
       - name: Checkout NEAT code

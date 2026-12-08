@@ -1,0 +1,121 @@
+# -*- coding: utf-8 -*-
+#
+# matrix.toml
+#
+# This file is part of NEST.
+#
+# Copyright (C) 2004 The NEST Initiative
+#
+# NEST is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 2 of the License, or
+# (at your option) any later version.
+#
+# NEST is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with NEST.  If not, see <http://www.gnu.org/licenses/>.
+
+# CI configurations, run locally and on GitHub Actions by ci/run.py.
+#
+# Each [config.<name>] table accepts:
+#   python        Python version of the image
+#   extras        optional dependency groups of NEAT to install (pyproject.toml)
+#   pip           additional requirements, e.g. pins of simulator versions
+#   nest          NEST git tag to build from source; omit for no NEST
+#   install_neat  install NEAT from the working tree before the commands.
+#                 Defaults to true
+#   experimental  failures do not fail the CI run. Defaults to false
+#   commands      shell commands, run in order in the NEAT source directory
+
+[config.lint]
+python = "3.13"
+pip = ["black==26.1.0"]
+install_neat = false
+commands = [
+    "black --check src",
+    "python extras/check_copyright_headers.py",
+]
+
+[config."py3.10"]
+python = "3.10"
+commands = ["pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests"]
+
+[config."py3.12"]
+python = "3.12"
+commands = ["pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests"]
+
+[config."py3.13"]
+python = "3.13"
+commands = ["pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests"]
+
+[config."py3.14"]
+python = "3.14"
+commands = ["pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests"]
+
+[config."neuron8.2.4"]
+python = "3.10"
+pip = ["neuron==8.2.4"]
+commands = ["pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests"]
+
+[config.coreneuron]
+python = "3.13"
+commands = ["cd tests && sh pytest_corenrn_runner.sh"]
+
+[config."brian2-py3.10"]
+python = "3.10"
+extras = ["brian2"]
+commands = [
+    "pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests/test_brian2tree.py tests/test_concmechs.py::TestConcMechs::test_brian2_neuron_sim_ball",
+]
+
+[config."brian2-py3.12"]
+python = "3.12"
+extras = ["brian2"]
+commands = [
+    "pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests/test_brian2tree.py tests/test_concmechs.py::TestConcMechs::test_brian2_neuron_sim_ball",
+]
+
+[config."nest3.9"]
+python = "3.12"
+nest = "v3.9"
+pip = ["nestml"]
+commands = [
+    "neatmodels install multichannel_test -s nest neuron -p tests/channelcollection_for_tests.py",
+    "pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests/test_concmechs.py tests/test_nesttree.py",
+]
+
+[config."nest3.10"]
+python = "3.12"
+nest = "v3.10"
+pip = ["nestml"]
+commands = [
+    "neatmodels install multichannel_test -s nest neuron -p tests/channelcollection_for_tests.py",
+    "pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests/test_concmechs.py tests/test_nesttree.py",
+]
+
+[config."nest3.11rc2"]
+python = "3.12"
+nest = "v3.11_rc2"
+pip = ["nestml"]
+experimental = true
+commands = [
+    "neatmodels install multichannel_test -s nest neuron -p tests/channelcollection_for_tests.py",
+    "pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests/test_concmechs.py tests/test_nesttree.py",
+]
+
+# Builds the sdist and, from it, a wheel, then tests the installed wheel as
+# [tool.cibuildwheel] does. Unlike cibuildwheel, it does not repair the wheel
+# for manylinux, but it needs no network.
+[config.dist]
+python = "3.13"
+install_neat = false
+commands = [
+    "python -m build --no-isolation --outdir /tmp/dist .",
+    "twine check --strict /tmp/dist/*",
+    "pip install --no-deps --no-index /tmp/dist/*.whl",
+    "cd /tmp && pytest -p no:cacheprovider /work/tests/test_net.py /work/tests/test_cnet.py",
+]
