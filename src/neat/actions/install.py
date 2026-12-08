@@ -410,9 +410,18 @@ def _compile_neuron(
     os.chdir(path_for_neuron_compilation)
 
     if int(neuron.__version__.split(".")[0]) < 9:
-        subprocess.call(["nrnivmodl", "mech/"])  # compile all mod files
+        nrnivmodl_cmd = ["nrnivmodl", "mech/"]
     else:
-        subprocess.call(["nrnivmodl", "-coreneuron", "mech/"])  # compile all mod files
+        nrnivmodl_cmd = ["nrnivmodl", "-coreneuron", "mech/"]
+    returncode = subprocess.call(nrnivmodl_cmd)
+    if returncode != 0:
+        print(
+            f"Error: compiling the NEURON mechanisms of model '{model_name}' failed, "
+            f"`{' '.join(nrnivmodl_cmd)}` in {path_for_neuron_compilation} exited "
+            f"with code {returncode}. See the nrnivmodl output above for details.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     create_nrnspecial_wrapper(
         special_path=os.path.join(
@@ -446,6 +455,9 @@ def _compile_nest(
     codegen_opts=None,
 ):
     from pynestml.frontend.pynestml_frontend import generate_nest_compartmental_target
+    from pynestml.exceptions.generated_code_build_exception import (
+        GeneratedCodeBuildException,
+    )
 
     print("!!! codegen_opts in _compile_nest:", codegen_opts)
 
@@ -490,13 +502,29 @@ def _compile_nest(
         blocks, path_for_nestml_compilation, model_name + "_model", v_comp=-75.0
     )
 
-    generate_nest_compartmental_target(
-        input_path=nestml_file_path,
-        target_path=path_for_nestml_compilation,
-        module_name=model_name + "_module",
-        logging_level="INFO",
-        codegen_opts=codegen_opts,
-    )
+    # NESTML <= 9.0.1 discards the error flag of `generate_target` here and
+    # returns None, so a model that fails validation goes unnoticed until NESTML
+    # passes the flag on
+    try:
+        errors_occurred = generate_nest_compartmental_target(
+            input_path=nestml_file_path,
+            target_path=path_for_nestml_compilation,
+            module_name=model_name + "_module",
+            logging_level="INFO",
+            codegen_opts=codegen_opts,
+        )
+    except GeneratedCodeBuildException as e:
+        print(f"NESTML build error: {e}", file=sys.stderr)
+        errors_occurred = True
+
+    if errors_occurred:
+        print(
+            f"Error: generating or building the NEST module of model '{model_name}' "
+            f"from {nestml_file_path} failed. See the NESTML output above for "
+            f"details.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
 
 def _install_models(
