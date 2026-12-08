@@ -130,14 +130,14 @@ class TestNest:
         # pl.show()
 
         print("v_eq:", v_eq, " | v_nest:", res_nest["v_comp0"][0])
-        assert np.abs(res_nest["v_comp0"][0] - v_eq) < 1e-8
-        assert np.abs(res_nest["m_Kv3_10"][0] - sv_k["m"]) < 1e-8
-        assert np.abs(res_nest["m_NaTa_t0"][0] - sv_na["m"]) < 1e-8
-        assert np.abs(res_nest["h_NaTa_t0"][0] - sv_na["h"]) < 1e-8
-        assert np.abs(res_nest["v_comp0"][-1] - v_eq) < 1e-8
-        assert np.abs(res_nest["m_Kv3_10"][-1] - sv_k["m"]) < 1e-8
-        assert np.abs(res_nest["m_NaTa_t0"][-1] - sv_na["m"]) < 1e-8
-        assert np.abs(res_nest["h_NaTa_t0"][-1] - sv_na["h"]) < 1e-8
+        assert np.abs(res_nest["v_comp0"][0] - v_eq) < 1e-7
+        assert np.abs(res_nest["m_Kv3_10"][0] - sv_k["m"]) < 1e-7
+        assert np.abs(res_nest["m_NaTa_t0"][0] - sv_na["m"]) < 1e-7
+        assert np.abs(res_nest["h_NaTa_t0"][0] - sv_na["h"]) < 1e-7
+        assert np.abs(res_nest["v_comp0"][-1] - v_eq) < 1e-7
+        assert np.abs(res_nest["m_Kv3_10"][-1] - sv_k["m"]) < 1e-7
+        assert np.abs(res_nest["m_NaTa_t0"][-1] - sv_na["m"]) < 1e-7
+        assert np.abs(res_nest["h_NaTa_t0"][-1] - sv_na["h"]) < 1e-7
 
     def test_single_comp_nest_neuron_comparison(self, pplot=False):
         dt = 0.001

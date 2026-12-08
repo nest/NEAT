@@ -429,6 +429,21 @@ class TestGHKDrivingForce:
         assert "* (13.182244584683609" in line
         assert "* (-13.182244584683609" not in line
 
+    def test_nestml_p_open_uses_concentration_state_variable(self):
+        """
+        Concentrations in `p_open` must be written as the NESTML state variable
+        `c_<ion>`; a bare `ca` is undefined and rejected by NESTML 9.
+        """
+        ch = channelcollection.ConcDepChan()
+        text = ch.write_nestml_blocks(blocks=["equations"])["equations"]
+        line = next(
+            line.strip()
+            for line in text.splitlines()
+            if "inline i_ConcDepChan real =" in line
+        )
+        assert "(c_ca + 1)" in line
+        assert "(ca + 1)" not in line
+
     def test_ohmic_regression(self):
         """Na_Ta and SK give identical outputs regardless of GHK driving-force layer."""
         na = channelcollection.Na_Ta()
