@@ -21,14 +21,30 @@
 
 try:
     import nest
-    import nest.lib.hl_api_exceptions as nestexceptions
+
+    try:
+        # NEST < 3.10
+        from nest.lib.hl_api_exceptions import NESTErrors
+    except ImportError:
+        NESTErrors = nest.NESTErrors
 except ImportError as e:
     pass
 
 import os
 import subprocess
 
+import pytest
+from find_libpython import find_libpython
+
 from neat import load_neuron_model, load_nest_model, NeuronMechanismLoadError
+
+# `nrnivmodl` needs a shared libpython to compile NEURON mechanisms, and finds it
+# through `NMODL_PYLIB` or `find_libpython()`. The statically linked Pythons in
+# the manylinux images that cibuildwheel tests wheels in have none.
+requires_nrnivmodl = pytest.mark.skipif(
+    "NMODL_PYLIB" not in os.environ and find_libpython() is None,
+    reason="no shared libpython, so nrnivmodl cannot compile NEURON mechanisms",
+)
 
 
 def load_or_install_neuron_test_channels():
@@ -77,7 +93,7 @@ def load_or_install_nest_test_channels():
     try:
         # raises FileNotFoundError if not compiled
         load_nest_model("multichannel_test")
-    except (nestexceptions.NESTErrors.DynamicModuleManagementError, FileNotFoundError):
+    except (NESTErrors.DynamicModuleManagementError, FileNotFoundError):
         subprocess.call(
             [
                 "neatmodels",

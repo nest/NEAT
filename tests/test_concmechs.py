@@ -32,7 +32,6 @@ import pytest
 
 try:
     import nest
-    import nest.lib.hl_api_exceptions as nestexceptions
     from neat import NestCompartmentTree
 
     WITH_NEST = True

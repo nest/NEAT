@@ -28,7 +28,6 @@ import pytest
 
 try:
     import nest
-    import nest.lib.hl_api_exceptions as nestexceptions
 except ImportError as e:
     pytest.skip("NEST not installed", allow_module_level=True)
 

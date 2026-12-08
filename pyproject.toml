@@ -94,3 +94,15 @@ neatmodels = "neat.actions.neatmodels:main"
 Documentation = "https://neatdend.readthedocs.io/"
 Repository = "https://github.com/nest/NEAT"
 Changelog = "https://github.com/nest/NEAT/blob/master/changelog/v1.1.md"
+
+[tool.cibuildwheel]
+# NEURON, a required dependency, publishes no wheels for musllinux, for CPython
+# 3.9 on Linux aarch64, for free-threaded CPython or for CPython 3.15, so NEAT
+# wheels for these could not be tested.
+skip = ["*-musllinux_*", "cp39-manylinux_aarch64", "cp3??t-*", "cp315-*"]
+test-requires = ["pytest"]
+# test_cnet exercises the compiled netsim extension and, through
+# `neatmodels install`, the packaged NEURON mechanisms. The latter is skipped
+# in the manylinux test images, whose Pythons lack the shared libpython that
+# nrnivmodl needs.
+test-command = "pytest {project}/tests/test_net.py {project}/tests/test_cnet.py"

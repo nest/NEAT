@@ -34,14 +34,13 @@ MORPHOLOGIES_PATH_PREFIX = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "test_morphologies")
 )
 
-# load the default neuron model
 import channel_installer
-
-channel_installer.load_or_install_neuron_test_channels()
 
 
 class TestCNET:
     def create_point_neurons(self, v_eq=-75.0):
+        channel_installer.load_or_install_neuron_test_channels()
+
         self.v_eq = v_eq
         self.dt = 0.025
         gh, eh = 50.0, -43.0
@@ -578,6 +577,7 @@ class TestCNET:
         # test
         assert np.allclose(v_sol, v_node)
 
+    @channel_installer.requires_nrnivmodl
     def test_channel(self):
         self.create_point_neurons()
         # simulate neuron and NET model
