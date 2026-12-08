@@ -38,10 +38,10 @@ jobs:
       configs: ${{ steps.list.outputs.configs }}
     steps:
       - name: Checkout NEAT code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -61,15 +61,15 @@ jobs:
 
     steps:
       - name: Checkout NEAT code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       # exposes the cache credentials that `docker buildx --cache-to type=gha` needs
       - name: Expose GitHub Actions runtime
