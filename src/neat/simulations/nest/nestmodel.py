@@ -151,8 +151,10 @@ class NestCompartmentNode(CompartmentNode):
 
             # append asymptotic state variables to initialization dictionary
             svs = channel.compute_varinf(i_dict["v_comp"])
+            # `compute_varinf` returns 0-d arrays, which PyNEST >= 3.10
+            # mistakes for vectors
             for sv, val in svs.items():
-                i_dict[f"{sv}_{key}"] = val
+                i_dict[f"{sv}_{key}"] = float(val)
 
         # create full compartment initialization dictionary
         p_dict.update(g_dict)

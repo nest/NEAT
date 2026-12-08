@@ -21,7 +21,12 @@
 
 try:
     import nest
-    import nest.lib.hl_api_exceptions as nestexceptions
+
+    try:
+        # NEST < 3.10
+        from nest.lib.hl_api_exceptions import NESTErrors
+    except ImportError:
+        NESTErrors = nest.NESTErrors
 except ImportError as e:
     pass
 
@@ -77,7 +82,7 @@ def load_or_install_nest_test_channels():
     try:
         # raises FileNotFoundError if not compiled
         load_nest_model("multichannel_test")
-    except (nestexceptions.NESTErrors.DynamicModuleManagementError, FileNotFoundError):
+    except (NESTErrors.DynamicModuleManagementError, FileNotFoundError):
         subprocess.call(
             [
                 "neatmodels",
