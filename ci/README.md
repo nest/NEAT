@@ -34,6 +34,42 @@ that would download something. Rebuild the images (without `--offline`) after
 changing `ci/Dockerfile`, `ci/matrix.toml` or the dependencies in
 `pyproject.toml`.
 
+## Dependency updates
+
+Every Monday, the canary workflow (`.github/workflows/canary.yml`) checks for
+upstream changes that could break NEAT:
+
+- It runs every configuration with `--latest`, which rebuilds the image without
+  cache and lets pip install pre-releases, so unpinned dependencies (NumPy,
+  NEURON, NESTML, Brian2, ...) are tested at their newest release. These images
+  are tagged `neat-ci:<config>-latest` and leave the regular ones untouched.
+- `ci/check_updates.py` compares what `ci/matrix.toml` pins with upstream: NEST
+  tags, `==` pins on PyPI, and supported Python versions.
+
+The results go to one issue titled "Dependency update report", which is
+updated weekly and closed once there is nothing left to report. Updates that
+stay within a tested release series (a newer NEST tag of the same major.minor
+version, the newest release of a pinned package with the same major version)
+are written to `ci/matrix.toml` by `ci/check_updates.py --apply` and proposed
+in a pull request from the branch `ci/dependency-updates`; configuration names
+that contain the version, such as `nest3.11rc4`, are renamed with it. New
+release series (a new NEST minor version, a new major version of a package, a
+new Python) are only reported, as they need new configurations.
+
+The pull request needs "Allow GitHub Actions to create and approve pull
+requests" enabled under Settings → Actions → General. Pull requests opened with
+the workflow's default token do not trigger other workflows, so the tests do
+not run on it by themselves. Either start "NEAT tests" by hand on the branch
+`ci/dependency-updates`, or store a fine-grained token with contents and
+pull-requests write access to the repository as the secret `CI_UPDATE_TOKEN`. Dependabot
+(`.github/dependabot.yml`) keeps the GitHub Actions versions up to date. To run
+the checks locally:
+
+```bash
+python ci/check_updates.py
+python ci/run.py py3.13 --latest
+```
+
 ## Distributions
 
 The `dist` configuration builds the sdist and, from it, a wheel, checks both

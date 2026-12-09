@@ -35,6 +35,7 @@ Usage (requires Python >= 3.11 and Docker)::
     python ci/run.py all                 # run every configuration
     python ci/run.py all --build-only    # build images while online ...
     python ci/run.py all --offline       # ... and run later without network
+    python ci/run.py all --latest        # test the newest dependency releases
 
 With the environment variable ``NEAT_CI_BUILDX_CACHE=gha``, images are built
 with ``docker buildx`` and cached in the GitHub Actions cache.
@@ -123,7 +124,29 @@ def image_exists(tag):
     return result.returncode == 0
 
 
-def build_image(name, config):
+def get_image_tag(name, latest):
+    """
+    Tag of the image of one configuration.
+
+    Parameters
+    ----------
+    name: str
+        Name of the configuration
+    latest: bool
+        Whether the image holds the newest dependency releases, see
+        :func:`build_image`. These get their own tag, so that they never
+        replace the images of regular and offline runs.
+
+    Returns
+    -------
+    str
+        The image tag
+    """
+    suffix = "-latest" if latest else ""
+    return f"{IMAGE_REPOSITORY}:{name}{suffix}"
+
+
+def build_image(name, config, latest=False):
     """
     Build the image of one configuration.
 
@@ -136,6 +159,10 @@ def build_image(name, config):
         Name of the configuration
     config: dict
         Settings of the configuration
+    latest: bool
+        Build without the Docker build cache and let pip install
+        pre-releases, so that the image holds the newest releases of all
+        requirements that are not pinned. Defaults to False
 
     Returns
     -------
@@ -146,9 +173,12 @@ def build_image(name, config):
         "PYTHON_VERSION": config["python"],
         "NEST_REF": config["nest"],
         "PIP_REQUIREMENTS": "\n".join(get_pip_requirements(config)),
+        "PIP_PRE": "1" if latest else "",
     }
 
-    if os.environ.get("NEAT_CI_BUILDX_CACHE") == "gha":
+    if latest:
+        cmd = ["docker", "build", "--pull", "--no-cache"]
+    elif os.environ.get("NEAT_CI_BUILDX_CACHE") == "gha":
         # cache errors must not fail the build, e.g. when the cache is full
         cmd = [
             "docker",
@@ -160,7 +190,7 @@ def build_image(name, config):
         ]
     else:
         cmd = ["docker", "build"]
-    cmd += ["--tag", f"{IMAGE_REPOSITORY}:{name}"]
+    cmd += ["--tag", get_image_tag(name, latest)]
     for key, value in build_args.items():
         cmd += ["--build-arg", f"{key}={value}"]
 
@@ -199,7 +229,7 @@ def make_source_archive():
     return buffer.getvalue()
 
 
-def run_config(name, config, source_archive, offline):
+def run_config(name, config, source_archive, offline, latest=False):
     """
     Run the commands of one configuration in a fresh container.
 
@@ -213,6 +243,9 @@ def run_config(name, config, source_archive, offline):
         Tar archive of the repository files, see :func:`make_source_archive`
     offline: bool
         Whether to run the container without network access
+    latest: bool
+        Whether to run in the image with the newest dependency releases, see
+        :func:`build_image`. Defaults to False
 
     Returns
     -------
@@ -230,7 +263,7 @@ def run_config(name, config, source_archive, offline):
     if offline:
         cmd.append("--network=none")
     cmd += [
-        f"{IMAGE_REPOSITORY}:{name}",
+        get_image_tag(name, latest),
         "bash",
         "-euxo",
         "pipefail",
@@ -278,6 +311,12 @@ def main():
         help="do not build images and run without network; "
         "the images must have been built before",
     )
+    parser.add_argument(
+        "--latest",
+        action="store_true",
+        help="rebuild the images without cache and with pip pre-releases, "
+        "to test the newest releases of the dependencies",
+    )
     args = parser.parse_args()
 
     if args.list_json:
@@ -306,6 +345,8 @@ def main():
         )
     if args.offline and args.build_only:
         parser.error("--offline and --build-only exclude each other")
+    if args.offline and args.latest:
+        parser.error("--offline and --latest exclude each other")
 
     source_archive = None if args.build_only else make_source_archive()
     results = {}
@@ -314,19 +355,19 @@ def main():
         start = time.time()
         print(f"\n===== {name} =====", flush=True)
 
-        tag = f"{IMAGE_REPOSITORY}:{name}"
+        tag = get_image_tag(name, args.latest)
         if args.offline:
             if not image_exists(tag):
                 print(f"image {tag} missing: build it first without --offline")
                 results[name] = "missing image"
                 continue
-        elif not build_image(name, config):
+        elif not build_image(name, config, args.latest):
             results[name] = "build failed"
             continue
 
         if args.build_only:
             results[name] = "built"
-        elif run_config(name, config, source_archive, args.offline):
+        elif run_config(name, config, source_archive, args.offline, args.latest):
             results[name] = "passed"
         else:
             results[name] = "FAILED"

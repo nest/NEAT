@@ -72,10 +72,12 @@ ARG PYTHON_VERSION
 ENV PATH=/opt/nest/bin:${PATH} \
     PYTHONPATH=/opt/nest/lib/python${PYTHON_VERSION}/site-packages
 
-# NEAT's dependencies and the configuration's extra packages, one per line
+# NEAT's dependencies and the configuration's extra packages, one per line. A
+# non-empty PIP_PRE lets pip install pre-releases (ci/run.py --latest).
 ARG PIP_REQUIREMENTS=
+ARG PIP_PRE=
 RUN printf '%s\n' "${PIP_REQUIREMENTS}" > /tmp/requirements.txt \
-    && pip install -r /tmp/requirements.txt \
+    && pip install ${PIP_PRE:+--pre} -r /tmp/requirements.txt \
     && rm /tmp/requirements.txt
 
 WORKDIR /work

@@ -99,7 +99,7 @@ commands = [
 
 [config."nest3.11rc4"]
 python = "3.12"
-nest = "v3.11_rc2"
+nest = "v3.11_rc4"
 pip = ["nestml"]
 experimental = true
 commands = [

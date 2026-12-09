@@ -1,0 +1,132 @@
+# -*- coding: utf-8 -*-
+#
+# canary.yml
+#
+# This file is part of NEST.
+#
+# Copyright (C) 2004 The NEST Initiative
+#
+# NEST is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 2 of the License, or
+# (at your option) any later version.
+#
+# NEST is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with NEST.  If not, see <http://www.gnu.org/licenses/>.
+
+# Weekly check for upstream changes that could break NEAT. Every configuration
+# of ci/matrix.toml is rebuilt without cache and with pip pre-releases
+# (`ci/run.py --latest`), and ci/check_updates.py reports newer releases of the
+# pinned dependencies. Both outcomes go to one tracking issue, which is closed
+# once there is nothing left to report. Updates of the pins within their
+# release series are proposed in a pull request.
+
+name: NEAT canary
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  list_configs:
+    # forks would open their own tracking issues every week
+    if: github.event_name != 'schedule' || github.repository == 'nest/NEAT'
+    runs-on: ubuntu-latest
+    outputs:
+      configs: ${{ steps.list.outputs.configs }}
+    steps:
+      - name: Checkout NEAT code
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: List configurations
+        id: list
+        run: echo "configs=$(python ci/run.py --list-json)" >> "$GITHUB_OUTPUT"
+
+  canary:
+    name: ${{ matrix.config.name }} (latest)
+    needs: list_configs
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.config.experimental }}
+    strategy:
+      matrix:
+        config: ${{ fromJSON(needs.list_configs.outputs.configs) }}
+      fail-fast: false
+
+    steps:
+      - name: Checkout NEAT code
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Run ${{ matrix.config.name }} with the newest dependencies
+        run: python ci/run.py "${{ matrix.config.name }}" --latest
+
+  report:
+    needs: canary
+    # also report when canary jobs failed
+    if: ${{ !cancelled() && needs.canary.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout NEAT code
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >
+          python ci/check_updates.py --issue
+          --canary-result "${{ needs.canary.result }}"
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Apply updates within the tested release series
+        id: apply
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python ci/check_updates.py --apply "$RUNNER_TEMP/pr_body.md" > /dev/null
+          if [ -f "$RUNNER_TEMP/pr_body.md" ]; then
+            echo "updates=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Pull requests opened with the default GITHUB_TOKEN do not trigger
+      # workflows, so its tests would not run. A token in the secret
+      # CI_UPDATE_TOKEN (fine-grained, with contents and pull-requests write
+      # access to this repository) avoids that; without it, run the tests on
+      # the pull request's branch by hand.
+      - name: Open or update the pull request
+        if: steps.apply.outputs.updates == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.CI_UPDATE_TOKEN || github.token }}
+          branch: ci/dependency-updates
+          delete-branch: true
+          title: Update dependency versions tested in CI
+          commit-message: update dependency versions tested in CI
+          body-path: ${{ runner.temp }}/pr_body.md
