@@ -23,7 +23,8 @@
 # of ci/matrix.toml is rebuilt without cache and with pip pre-releases
 # (`ci/run.py --latest`), and ci/check_updates.py reports newer releases of the
 # pinned dependencies. Both outcomes go to one tracking issue, which is closed
-# once there is nothing left to report.
+# once there is nothing left to report. Updates of the pins within their
+# release series are proposed in a pull request.
 
 name: NEAT canary
 
@@ -84,6 +85,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout NEAT code
         uses: actions/checkout@v7
@@ -101,3 +104,29 @@ jobs:
           python ci/check_updates.py --issue
           --canary-result "${{ needs.canary.result }}"
           --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Apply updates within the tested release series
+        id: apply
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python ci/check_updates.py --apply "$RUNNER_TEMP/pr_body.md" > /dev/null
+          if [ -f "$RUNNER_TEMP/pr_body.md" ]; then
+            echo "updates=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Pull requests opened with the default GITHUB_TOKEN do not trigger
+      # workflows, so its tests would not run. A token in the secret
+      # CI_UPDATE_TOKEN (fine-grained, with contents and pull-requests write
+      # access to this repository) avoids that; without it, run the tests on
+      # the pull request's branch by hand.
+      - name: Open or update the pull request
+        if: steps.apply.outputs.updates == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.CI_UPDATE_TOKEN || github.token }}
+          branch: ci/dependency-updates
+          delete-branch: true
+          title: Update dependency versions tested in CI
+          commit-message: update dependency versions tested in CI
+          body-path: ${{ runner.temp }}/pr_body.md
