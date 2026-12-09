@@ -97,7 +97,7 @@ commands = [
     "pytest -s -o norecursedirs='*' -o log_cli=true -o log_cli_level=DEBUG tests/test_concmechs.py tests/test_nesttree.py",
 ]
 
-[config."nest3.11rc2"]
+[config."nest3.11rc4"]
 python = "3.12"
 nest = "v3.11_rc2"
 pip = ["nestml"]
