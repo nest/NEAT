@@ -90,7 +90,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Build and test wheels with cibuildwheel
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
 
       - name: Upload wheel artifacts
         uses: actions/upload-artifact@v7
