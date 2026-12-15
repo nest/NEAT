@@ -73,7 +73,7 @@ jobs:
 
       # exposes the cache credentials that `docker buildx --cache-to type=gha` needs
       - name: Expose GitHub Actions runtime
-        uses: crazy-max/ghaction-github-runtime@v3
+        uses: crazy-max/ghaction-github-runtime@v4
 
       - name: Run ${{ matrix.config.name }}
         env:
